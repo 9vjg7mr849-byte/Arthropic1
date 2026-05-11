@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Domum — Guest Comms Agent</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f3; color: #1a1a1a; min-height: 100vh; padding: 2rem 1rem; }
+  .container { max-width: 680px; margin: 0 auto; }
+  .header { margin-bottom: 1.5rem; }
+  .header h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+  .header p { font-size: 14px; color: #666; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 10px; border-radius: 8px; background: #e6f4ea; color: #1a7f37; margin-bottom: 1rem; }
+  .trigger-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; border-radius: 8px; background: #e8f0fe; color: #1a56db; margin-bottom: 1.5rem; }
+  .section-label { font-size: 11px; color: #888; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; font-weight: 500; }
+  .card { background: #fff; border: 0.5px solid #e0e0e0; border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  label { display: block; font-size: 13px; color: #555; margin-bottom: 4px; }
+  input[type=text], input[type=date], select, textarea {
+    width: 100%; font-size: 14px; padding: 8px 10px;
+    border: 0.5px solid #ddd; border-radius: 8px;
+    background: #fff; color: #1a1a1a; outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: #888; }
+  textarea { resize: vertical; min-height: 80px; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #1a1a1a; margin-bottom: 8px; }
+  .checkbox-row input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; }
+  .divider { border: none; border-top: 0.5px solid #e0e0e0; margin: 1.5rem 0; }
+  .btn-primary { background: #1a1a1a; color: #fff; border: none; border-radius: 8px; padding: 10px 20px; font-size: 14px; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 8px; margin-top: 1rem; transition: opacity 0.15s; }
+  .btn-primary:hover { opacity: 0.85; }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .output-card { background: #fafafa; border: 0.5px solid #e0e0e0; border-radius: 12px; padding: 1.25rem; margin-top: 1rem; }
+  .channel-tabs { display: flex; gap: 8px; margin-bottom: 1rem; }
+  .tab { font-size: 13px; padding: 4px 12px; border-radius: 8px; border: 0.5px solid #ccc; background: transparent; cursor: pointer; color: #555; transition: all 0.15s; }
+  .tab.active { background: #fff; color: #1a1a1a; border-color: #888; font-weight: 500; }
+  .message-box { font-size: 14px; color: #1a1a1a; line-height: 1.7; white-space: pre-wrap; }
+  .loading { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #888; padding: 1rem 0; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: #888; animation: pulse 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes pulse { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+  .copy-btn { font-size: 12px; color: #555; background: none; border: 0.5px solid #ddd; border-radius: 8px; padding: 4px 10px; cursor: pointer; display: flex; align-items: center; gap: 4px; margin-top: 12px; }
+  .copy-btn:hover { background: #f0f0f0; }
+  .error { color: #c0392b; font-size: 13px; padding: 8px 0; }
+  .api-hint { font-size: 12px; color: #888; margin-top: 6px; }
+  .api-hint a { color: #1a56db; }
+  @media (max-width: 480px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="badge">🤖 Guest Comms Agent — Domum</div>
+  <div class="header">
+    <h1>Simulador de mensaje de bienvenida</h1>
+    <p>Completa los datos del inmueble e inquilino. El agente generará el mensaje automáticamente.</p>
+  </div>
+  <div class="trigger-badge">⚡ Trigger: pago confirmado</div>
+
+  <p class="section-label">API Key de Anthropic</p>
+  <div class="card">
+    <label>Tu API Key (solo se usa en tu navegador, no se guarda)</label>
+    <input type="password" id="api-key" placeholder="sk-ant-..." />
+    <p class="api-hint">Obtén tu key en <a href="https://console.anthropic.com/settings/keys" target="_blank">console.anthropic.com</a> → API Keys</p>
+  </div>
+
+  <p class="section-label">Datos del inquilino</p>
+  <div class="card">
+    <div class="grid-2">
+      <div>
+        <label>Nombre completo</label>
+        <input type="text" id="tenant-name" placeholder="Ej. María García López" />
+      </div>
+      <div>
+        <label>Fecha de inicio de renta</label>
+        <input type="date" id="start-date" />
+      </div>
+    </div>
+  </div>
+
+  <p class="section-label">Datos del inmueble</p>
+  <div class="card">
+    <div class="grid-2">
+      <div>
+        <label>Nombre o identificador</label>
+        <input type="text" id="property-name" placeholder="Ej. Depto 3B Torre Sur" />
+      </div>
+      <div>
+        <label>Código del cerrojo inteligente</label>
+        <input type="text" id="lock-code" placeholder="Ej. 4827" maxlength="8" />
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <label>Dirección</label>
+        <input type="text" id="address" placeholder="Ej. Av. Reforma 234, CDMX" />
+      </div>
+      <div>
+        <label>Tipo de inmueble</label>
+        <select id="property-type">
+          <option value="departamento">Departamento</option>
+          <option value="casa">Casa</option>
+          <option value="estudio">Estudio</option>
+        </select>
+      </div>
+    </div>
+    <div>
+      <label style="margin-bottom:8px;">Características</label>
+      <div class="checkbox-row"><input type="checkbox" id="furnished" /><span>Amueblado</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="parking" /><span>Incluye estacionamiento</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="pets" /><span>Se permiten mascotas</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="services" /><span>Servicios incluidos (agua/luz)</span></div>
+    </div>
+  </div>
+
+  <p class="section-label">Reglas específicas del socio <span style="font-weight:400;text-transform:none;">(opcionales)</span></p>
+  <div class="card">
+    <label>Reglas adicionales de la propiedad</label>
+    <textarea id="custom-rules" placeholder="Ej. No se permiten eventos, silencio después de las 10pm, no fumar en interiores..."></textarea>
+  </div>
+
+  <p class="section-label">Canal de entrega</p>
+  <div class="card">
+    <div class="grid-3">
+      <div class="checkbox-row"><input type="checkbox" id="ch-app" checked /><span>📱 App</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="ch-whatsapp" /><span>💬 WhatsApp</span></div>
+      <div class="checkbox-row"><input type="checkbox" id="ch-email" /><span>✉️ Email</span></div>
+    </div>
+  </div>
+
+  <button class="btn-primary" id="generate-btn" onclick="generateMessage()">
+    ✦ Generar mensaje de bienvenida
+  </button>
+
+  <div id="output-area" style="display:none;">
+    <hr class="divider" />
+    <p class="section-label">Mensaje generado por el agente</p>
+    <div class="output-card">
+      <div class="channel-tabs" id="channel-tabs"></div>
+      <div id="loading-state" class="loading" style="display:none;">
+        <div class="dot"></div><div class="dot"></div><div class="dot"></div>
+        <span>El agente está redactando el mensaje...</span>
+      </div>
+      <div class="message-box" id="message-output"></div>
+      <div id="error-msg" class="error" style="display:none;"></div>
+      <button class="copy-btn" id="copy-btn" onclick="copyMessage()" style="display:none;">
+        📋 Copiar mensaje
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+let generatedMessages = {};
+let activeChannel = '';
+
+document.getElementById('start-date').valueAsDate = new Date();
+
+function getChannels() {
+  const channels = [];
+  if (document.getElementById('ch-app').checked) channels.push('app');
+  if (document.getElementById('ch-whatsapp').checked) channels.push('whatsapp');
+  if (document.getElementById('ch-email').checked) channels.push('email');
+  return channels;
+}
+
+function buildPrompt(channel) {
+  const name = document.getElementById('tenant-name').value || 'Inquilino';
+  const property = document.getElementById('property-name').value || 'la propiedad';
+  const lockCode = document.getElementById('lock-code').value || '----';
+  const address = document.getElementById('address').value || '';
+  const type = document.getElementById('property-type').value;
+  const startDate = document.getElementById('start-date').value;
+  const furnished = document.getElementById('furnished').checked;
+  const parking = document.getElementById('parking').checked;
+  const pets = document.getElementById('pets').checked;
+  const services = document.getElementById('services').checked;
+  const customRules = document.getElementById('custom-rules').value;
+
+  const characteristics = [];
+  if (furnished) characteristics.push('amueblado');
+  if (parking) characteristics.push('incluye estacionamiento');
+  if (pets) characteristics.push('se permiten mascotas');
+  if (services) characteristics.push('servicios incluidos');
+
+  const channelInstructions = {
+    app: 'El mensaje es para la app de gestión inmobiliaria Domum. Puede ser más completo y detallado. Usa saltos de línea para separar secciones.',
+    whatsapp: 'El mensaje es para WhatsApp. Debe ser cálido pero conciso. Puedes usar emojis profesionales con moderación. Máximo 200 palabras.',
+    email: 'El mensaje es para un correo electrónico formal. Incluye un asunto al inicio en la primera línea con formato "Asunto: ...". El cuerpo debe ser profesional y completo.'
+  };
+
+  return `Eres el agente de comunicación de Domum, una plataforma profesional de gestión de inmuebles en México. Tu tono es siempre profesional, cordial y claro.
+
+Genera un mensaje de bienvenida para un nuevo inquilino con los siguientes datos:
+
+- Nombre del inquilino: ${name}
+- Inmueble: ${property} (${type})
+- Dirección: ${address || 'proporcionada por separado'}
+- Fecha de inicio: ${startDate || 'próximamente'}
+- Código del cerrojo inteligente: ${lockCode}
+- Características: ${characteristics.length > 0 ? characteristics.join(', ') : 'estándar'}
+${customRules ? `- Reglas específicas del socio: ${customRules}` : ''}
+
+El mensaje debe incluir:
+1. Bienvenida cordial y profesional
+2. Confirmación del inicio de la renta
+3. Código de acceso al cerrojo inteligente (destacado claramente)
+4. Recordatorio de las características del inmueble
+5. Reglas mínimas de arrendamiento (sin listarlas, solo mencionar que aplican las condiciones del contrato firmado)
+${customRules ? '6. Las reglas específicas del socio de forma natural' : ''}
+7. Información de contacto de soporte a través de Domum
+
+${channelInstructions[channel]}
+
+No uses asteriscos para negritas. Escribe el mensaje directamente, sin explicaciones previas ni comentarios.`;
+}
+
+async function generateMessage() {
+  const apiKey = document.getElementById('api-key').value.trim();
+  if (!apiKey) { alert('Por favor ingresa tu API Key de Anthropic.'); return; }
+
+  const channels = getChannels();
+  if (channels.length === 0) { alert('Selecciona al menos un canal de entrega.'); return; }
+
+  const btn = document.getElementById('generate-btn');
+  btn.disabled = true;
+  generatedMessages = {};
+  activeChannel = channels[0];
+
+  document.getElementById('output-area').style.display = 'block';
+  document.getElementById('loading-state').style.display = 'flex';
+  document.getElementById('message-output').textContent = '';
+  document.getElementById('error-msg').style.display = 'none';
+  document.getElementById('copy-btn').style.display = 'none';
+  document.getElementById('channel-tabs').innerHTML = '';
+
+  try {
+    for (const channel of channels) {
+      const response = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true'
+        },
+        body: JSON.stringify({
+          model: 'claude-haiku-4-5-20251001',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: buildPrompt(channel) }]
+        })
+      });
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message);
+      const text = data.content?.map(b => b.text || '').join('') || '';
+      generatedMessages[channel] = text;
+    }
+
+    renderTabs(channels);
+    showChannel(activeChannel);
+    document.getElementById('copy-btn').style.display = 'flex';
+  } catch (err) {
+    document.getElementById('error-msg').textContent = 'Error: ' + err.message;
+    document.getElementById('error-msg').style.display = 'block';
+  } finally {
+    document.getElementById('loading-state').style.display = 'none';
+    btn.disabled = false;
+  }
+}
+
+function renderTabs(channels) {
+  const labels = { app: '📱 App', whatsapp: '💬 WhatsApp', email: '✉️ Email' };
+  const tabs = document.getElementById('channel-tabs');
+  tabs.innerHTML = '';
+  channels.forEach(ch => {
+    const btn = document.createElement('button');
+    btn.className = 'tab' + (ch === activeChannel ? ' active' : '');
+    btn.textContent = labels[ch];
+    btn.onclick = () => showChannel(ch);
+    tabs.appendChild(btn);
+  });
+}
+
+function showChannel(channel) {
+  activeChannel = channel;
+  const labels = { app: '📱 App', whatsapp: '💬 WhatsApp', email: '✉️ Email' };
+  document.querySelectorAll('.tab').forEach(t => {
+    t.classList.toggle('active', t.textContent === labels[channel]);
+  });
+  document.getElementById('message-output').textContent = generatedMessages[channel] || '';
+}
+
+function copyMessage() {
+  const text = generatedMessages[activeChannel] || '';
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById('copy-btn');
+    btn.textContent = '✓ Copiado';
+    setTimeout(() => { btn.textContent = '📋 Copiar mensaje'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>
